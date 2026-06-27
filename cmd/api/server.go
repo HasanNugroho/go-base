@@ -30,6 +30,7 @@ func NewServer(cfg *config.Config, db *pgxpool.Pool, rdb *redis.Client) *Server 
 	engine.Use(gin.Recovery())
 	engine.Use(middleware.Logger())
 	engine.Use(middleware.CORS())
+	engine.Use(middleware.SecurityHeaders())
 
 	// Swagger
 	engine.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))

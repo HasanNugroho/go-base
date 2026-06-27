@@ -51,3 +51,7 @@ func IsCode(err error, code string) bool {
 	}
 	return false
 }
+
+func TooManyRequests(msg string) *AppError {
+	return &AppError{Code: "TOO_MANY_REQUESTS", Message: msg}
+}

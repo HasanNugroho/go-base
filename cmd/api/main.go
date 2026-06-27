@@ -11,9 +11,10 @@ package main
 import (
 	"log"
 
+	"github.com/yourusername/go-boilerplate/internal/iam"
+	"github.com/yourusername/go-boilerplate/internal/shared/cache"
 	"github.com/yourusername/go-boilerplate/internal/shared/config"
 	"github.com/yourusername/go-boilerplate/internal/shared/database"
-	"github.com/yourusername/go-boilerplate/internal/shared/cache"
 	"github.com/yourusername/go-boilerplate/internal/user"
 )
 
@@ -32,7 +33,8 @@ func main() {
 	server := NewServer(cfg, db, rdb)
 
 	// Register modules
-	user.Register(server.RouterGroup(), db, rdb)
+	iam.Register(server.RouterGroup(), db, rdb, cfg)
+	user.Register(server.RouterGroup(), db, rdb, cfg)
 
 	log.Printf("server running on :%s", cfg.Port)
 	if err := server.Run(); err != nil {

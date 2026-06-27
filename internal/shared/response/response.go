@@ -107,3 +107,11 @@ func Conflict(c *gin.Context, message string) {
 		Message: message,
 	})
 }
+
+// TooManyRequests returns a 429 response
+func TooManyRequests(c *gin.Context, message string) {
+	c.JSON(http.StatusTooManyRequests, Response[any]{
+		Success: false,
+		Message: message,
+	})
+}

@@ -1,25 +1,34 @@
 package middleware
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"github.com/yourusername/go-boilerplate/internal/shared/response"
 )
 
 type Claims struct {
 	UserID string `json:"user_id"`
 	Role   string `json:"role"`
+	JTI    string `json:"jti"`
 	jwt.RegisteredClaims
+}
+
+// BlacklistChecker allows the Auth middleware to verify a token has not been revoked.
+type BlacklistChecker interface {
+	IsBlacklisted(ctx context.Context, jti string) (bool, error)
 }
 
 const claimsKey = "claims"
 
-// Auth validates the Bearer token and injects claims into context
-func Auth(secret string) gin.HandlerFunc {
+// Auth validates the Bearer token and injects claims into context.
+// If checker is non-nil, it also verifies the token has not been blacklisted.
+func Auth(secret string, checker BlacklistChecker) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := c.GetHeader("Authorization")
 		if header == "" || !strings.HasPrefix(header, "Bearer ") {
@@ -34,6 +43,15 @@ func Auth(secret string) gin.HandlerFunc {
 			response.Unauthorized(c, "invalid or expired token")
 			c.Abort()
 			return
+		}
+
+		if checker != nil {
+			blacklisted, err := checker.IsBlacklisted(c.Request.Context(), claims.JTI)
+			if err != nil || blacklisted {
+				response.Unauthorized(c, "token has been revoked")
+				c.Abort()
+				return
+			}
 		}
 
 		c.Set(claimsKey, claims)
@@ -51,12 +69,15 @@ func GetClaims(c *gin.Context) (*Claims, bool) {
 	return claims, ok
 }
 
-// GenerateToken creates a signed JWT token
+// GenerateToken creates a signed JWT token with a unique JTI
 func GenerateToken(userID, role, secret string, ttl time.Duration) (string, error) {
+	jti := uuid.New().String()
 	claims := &Claims{
 		UserID: userID,
 		Role:   role,
+		JTI:    jti,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        jti,
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(ttl)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
