@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"log"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,12 @@ import (
 	"github.com/yourusername/go-boilerplate/internal/shared/middleware"
 )
 
+// DefaultRoleAssigner auto-assigns the default role to a newly registered user.
+// Implemented by role.RoleUsecase.
+type DefaultRoleAssigner interface {
+	AssignDefaultRoleToUser(ctx context.Context, userID string) error
+}
+
 type AuthUsecase interface {
 	Register(ctx context.Context, in entity.RegisterInput) (*entity.TokenPair, error)
 	Login(ctx context.Context, in entity.LoginInput) (*entity.TokenPair, error)
@@ -23,25 +30,28 @@ type AuthUsecase interface {
 }
 
 type authUsecase struct {
-	authRepo   repository.AuthRepository
-	tokenRepo  repository.TokenRepository
-	jwtSecret  string
-	accessTTL  time.Duration
-	refreshTTL time.Duration
+	authRepo     repository.AuthRepository
+	tokenRepo    repository.TokenRepository
+	roleAssigner DefaultRoleAssigner // optional; nil-safe
+	jwtSecret    string
+	accessTTL    time.Duration
+	refreshTTL   time.Duration
 }
 
 func NewAuthUsecase(
 	authRepo repository.AuthRepository,
 	tokenRepo repository.TokenRepository,
+	roleAssigner DefaultRoleAssigner,
 	jwtSecret string,
 	accessTTL, refreshTTL time.Duration,
 ) AuthUsecase {
 	return &authUsecase{
-		authRepo:   authRepo,
-		tokenRepo:  tokenRepo,
-		jwtSecret:  jwtSecret,
-		accessTTL:  accessTTL,
-		refreshTTL: refreshTTL,
+		authRepo:     authRepo,
+		tokenRepo:    tokenRepo,
+		roleAssigner: roleAssigner,
+		jwtSecret:    jwtSecret,
+		accessTTL:    accessTTL,
+		refreshTTL:   refreshTTL,
 	}
 }
 
@@ -73,6 +83,12 @@ func (u *authUsecase) Register(ctx context.Context, in entity.RegisterInput) (*e
 	userID, err := u.authRepo.CreateUser(ctx, in.Name, in.Email, string(hashed), "user")
 	if err != nil {
 		return nil, err
+	}
+
+	if u.roleAssigner != nil {
+		if assignErr := u.roleAssigner.AssignDefaultRoleToUser(ctx, userID); assignErr != nil {
+			log.Printf("warn: failed to assign default role to user %s: %v", userID, assignErr)
+		}
 	}
 
 	return u.issueTokenPair(ctx, userID, "user")

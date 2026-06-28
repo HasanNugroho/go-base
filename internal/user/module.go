@@ -12,8 +12,9 @@ import (
 	"github.com/yourusername/go-boilerplate/internal/user/usecase"
 )
 
-// Register wires up the user module and mounts its routes
-func Register(rg *gin.RouterGroup, db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config) {
+// Register wires up the user module and mounts its routes.
+// pf is satisfied by role.RoleUsecase and used by RequirePermission for RBAC checks.
+func Register(rg *gin.RouterGroup, db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config, pf middleware.PermissionFetcher) {
 	repo := repository.NewPostgresUserRepository(db)
 	uc := usecase.NewUserUsecase(repo)
 	h := handler.NewUserHandler(uc)
@@ -21,10 +22,10 @@ func Register(rg *gin.RouterGroup, db *pgxpool.Pool, rdb *redis.Client, cfg *con
 	users := rg.Group("/users")
 	users.Use(middleware.Auth(cfg.JWTSecret, nil))
 	{
-		users.POST("", h.Create)
-		users.GET("", h.GetAll)
-		users.GET("/:id", h.GetByID)
-		users.PUT("/:id", h.Update)
-		users.DELETE("/:id", h.Delete)
+		users.GET("", middleware.RequirePermission(rdb, pf, "user:read"), h.GetAll)
+		users.GET("/:id", middleware.RequirePermission(rdb, pf, "user:read"), h.GetByID)
+		users.POST("", middleware.RequirePermission(rdb, pf, "user:create"), h.Create)
+		users.PUT("/:id", middleware.RequirePermission(rdb, pf, "user:update"), h.Update)
+		users.DELETE("/:id", middleware.RequirePermission(rdb, pf, "user:delete"), h.Delete)
 	}
 }

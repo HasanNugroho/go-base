@@ -12,6 +12,7 @@ import (
 	"log"
 
 	"github.com/yourusername/go-boilerplate/internal/iam"
+	"github.com/yourusername/go-boilerplate/internal/role"
 	"github.com/yourusername/go-boilerplate/internal/shared/cache"
 	"github.com/yourusername/go-boilerplate/internal/shared/config"
 	"github.com/yourusername/go-boilerplate/internal/shared/database"
@@ -32,9 +33,11 @@ func main() {
 
 	server := NewServer(cfg, db, rdb)
 
-	// Register modules
-	iam.Register(server.RouterGroup(), db, rdb, cfg)
-	user.Register(server.RouterGroup(), db, rdb, cfg)
+	// Register modules — role must be registered before iam/user so the
+	// RoleUsecase can be injected as DefaultRoleAssigner and PermissionFetcher.
+	roleUC := role.Register(server.RouterGroup(), db, rdb, cfg)
+	iam.Register(server.RouterGroup(), db, rdb, cfg, roleUC)
+	user.Register(server.RouterGroup(), db, rdb, cfg, roleUC)
 
 	log.Printf("server running on :%s", cfg.Port)
 	if err := server.Run(); err != nil {

@@ -14,10 +14,10 @@ import (
 	"github.com/yourusername/go-boilerplate/internal/shared/middleware"
 )
 
-func Register(rg *gin.RouterGroup, db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config) {
+func Register(rg *gin.RouterGroup, db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config, roleAssigner usecase.DefaultRoleAssigner) {
 	authRepo := repository.NewPostgresAuthRepository(db)
 	tokenRepo := repository.NewRedisTokenRepository(rdb)
-	uc := usecase.NewAuthUsecase(authRepo, tokenRepo, cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
+	uc := usecase.NewAuthUsecase(authRepo, tokenRepo, roleAssigner, cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTokenTTL)
 	h := handler.NewAuthHandler(uc, cfg.AccessTokenTTL)
 
 	auth := rg.Group("/auth")
